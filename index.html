@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Universe Idle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a cosy pixel-art control console for running a cosmos, terse and playful.
+   IDEA: a star chart grid you paint with suns, nebulae and worlds, like a reactor floor plan.
+   PICTURE: the live pixel grid itself, glowing stars, drifting nebulae, spinning planets.
+   COLOUR and TYPE: deep violet night, star-gold energy, H-alpha rose heat, teal life; Pixelify Sans + Atkinson Hyperlegible.
+   LAYOUT: resource bar on top; build palette left, grid centre, research/upgrades right; stacks on phones. */
+:root{color-scheme:dark;--bg:#0f0a26;--panel:#181136;--panel2:#211949;--line:#33296b;--ink:#f1ecff;--dim:#a89fd4;
+--gold:#ffd36e;--rose:#ff6b8b;--teal:#6fe3c0;--lav:#c9b8ff;--dm:#b48cff;--bad:#ff5a5a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:radial-gradient(1200px 700px at 70% -10%,#2a1a5e 0,transparent 60%),radial-gradient(900px 600px at 0% 110%,#3a1240 0,transparent 55%),var(--bg);
+color:var(--ink);font:15px/1.45 'Atkinson Hyperlegible',system-ui,sans-serif;min-height:100vh;overflow-x:clip}
+h1,h2,h3,.px,button,.res b{font-family:'Pixelify Sans','Atkinson Hyperlegible',monospace}
+button{font-size:15px;color:var(--ink);background:var(--panel2);border:2px solid var(--line);border-radius:4px;padding:8px 12px;cursor:pointer;min-height:40px}
+button:hover:not(:disabled){border-color:var(--lav)}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+kbd{font:12px 'Atkinson Hyperlegible';opacity:.7;border:1px solid #fff4;border-radius:3px;padding:0 4px;margin-left:4px}
+
+.top{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:10px max(2vw,12px) 14px;background:#140e30ee;border-bottom:2px solid var(--line);backdrop-filter:blur(6px)}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand canvas{width:40px;height:40px;image-rendering:pixelated}
+.brand h1{margin:0;font-size:26px;line-height:1}
+.brand span{color:var(--dim);font-size:14px}
+.res{display:grid;gap:2px;min-width:110px}
+.res label{font-size:13px;color:var(--dim)}
+.res b{font-size:20px;line-height:1.1;white-space:nowrap}
+.res small{font-size:13px;color:var(--dim);white-space:nowrap}
+.matter b{color:var(--lav)}.energy b{color:var(--gold)}.heat b{color:var(--rose)}.know b{color:var(--teal)}.dm b{color:var(--dm)}
+.meter{height:8px;background:#0008;border:1px solid var(--line);border-radius:2px;overflow:hidden;width:140px}
+.meter i{display:block;height:100%;width:0;transition:width .2s}
+.energy .meter i{background:var(--gold)}.heat .meter i{background:var(--rose)}
+.heat.warn .meter{animation:warn .5s steps(2) infinite}
+@keyframes warn{50%{border-color:var(--bad);background:#ff5a5a44}}
+.acts{display:flex;gap:8px}
+#bCondense{background:#3a2f12;border-color:#7a6326;color:var(--gold)}
+#bRadiate{background:#3a1424;border-color:#7a2a44;color:var(--rose)}
+.tickbar{position:absolute;left:0;right:0;bottom:0;height:3px;background:#0006}
+.tickbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--lav),var(--gold))}
+
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr) 370px;gap:14px;padding:14px max(2vw,12px);max-width:1560px;margin:0 auto;align-items:start}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:6px}
+.palette{padding:10px;display:grid;gap:12px;position:sticky;top:96px;max-height:calc(100vh - 110px);overflow:auto}
+.more{font-size:13px;color:var(--dim);margin:2px 0 0}
+.palette h3{margin:0 0 6px;font-size:16px;color:var(--dim);font-weight:600}
+.pgrid{display:grid;gap:6px}
+.item{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:center;text-align:left;padding:5px 8px;min-height:54px;font-family:'Atkinson Hyperlegible'}
+.item canvas{width:44px;height:44px;image-rendering:pixelated;background:#0a0720;border-radius:3px}
+.item .nm{font-size:14px;font-weight:700;line-height:1.2;display:block}
+.item .co{font-size:13px;color:var(--lav)}
+.item.sel{border-color:var(--gold);background:#2d2350;box-shadow:0 0 0 1px var(--gold) inset}
+.item.poor .co{color:var(--bad)}
+.item.locked{opacity:.4}
+.item.locked .co{color:var(--dim)}
+.tools{display:flex;gap:6px}.tools button{flex:1;font-size:14px}
+#bSell.on{background:#4a1a22;border-color:var(--bad);color:#ffb3b3}
+
+.board{display:grid;gap:12px}
+.cwrap{padding:12px;display:grid;place-items:center;background:#0a0720;border:2px solid var(--line);border-radius:6px}
+#cv{display:block;width:100%;image-rendering:pixelated;touch-action:none;cursor:crosshair}
+.info{padding:12px 14px;min-height:132px}
+.info h3{margin:0 0 4px;font-size:20px}
+.info p{margin:4px 0;color:var(--dim)}
+.info .stats{display:flex;flex-wrap:wrap;gap:4px 16px;margin:6px 0}
+.info .stats span{white-space:nowrap}
+.e{color:var(--gold)}.h{color:var(--rose)}.k{color:var(--teal)}.m{color:var(--lav)}.d{color:var(--dm)}.bad{color:var(--bad)}.good{color:var(--teal)}
+.hint{border-left:3px solid var(--gold);padding-left:10px;color:var(--ink)}
+
+.side{display:grid}
+.tabs{display:flex;flex-wrap:wrap;border-bottom:2px solid var(--line)}
+.tabs button{flex:1 1 auto;white-space:nowrap;border:0;border-radius:0;background:transparent;color:var(--dim);font-size:14px;padding:10px 6px;min-height:44px}
+.tabs button.on{color:var(--ink);background:var(--panel2);box-shadow:inset 0 -3px 0 var(--gold)}
+#panel{padding:10px;max-height:calc(100vh - 170px);overflow:auto}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid #ffffff12}
+.row b{font-family:'Pixelify Sans';font-size:16px;font-weight:600}
+.row p{margin:2px 0 0;font-size:14px;color:var(--dim)}
+.row .lv{font-size:13px;color:var(--gold);margin-left:6px}
+.row button{min-width:92px;white-space:nowrap}
+.row button.m{color:var(--lav)}.row button.k{color:var(--teal)}
+.done{font-size:14px;color:var(--dim);padding:10px 4px}
+.log{list-style:none;margin:0;padding:0;font-size:14px}
+.log li{padding:6px 2px;border-bottom:1px solid #ffffff10;color:var(--dim)}
+.log li.bad{color:#ffb0b0}.log li.good{color:var(--teal)}
+.log time{color:#ffffff55;margin-right:6px;font-size:13px}
+.opt{display:grid;gap:10px}
+.opt textarea{width:100%;min-height:90px;background:#0a0720;color:var(--ink);border:2px solid var(--line);border-radius:4px;font:13px monospace;padding:8px}
+.opt .btns{display:flex;flex-wrap:wrap;gap:8px}
+.statl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:14px}
+.statl span:nth-child(odd){color:var(--dim)}
+.crunch{display:grid;gap:10px}
+.crunch .big{font:700 34px 'Pixelify Sans';color:var(--dm)}
+.crunch button{background:#2a1850;border-color:var(--dm);font-size:17px}
+
+.modal{position:fixed;inset:0;background:#05031299;display:grid;place-items:center;z-index:20;padding:16px}
+.modal[hidden]{display:none}
+.modal .box{background:var(--panel);border:2px solid var(--lav);border-radius:8px;padding:20px;max-width:440px;width:100%}
+.modal h2{margin:0 0 8px;font-size:24px}
+.modal .btns{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.flash{animation:flash .6s}
+@keyframes flash{0%{background:#ff5a5a66}100%{background:transparent}}
+
+@media (max-width:1180px){.layout{grid-template-columns:220px minmax(0,1fr)}.side{grid-column:1/-1}#panel{max-height:none}}
+@media (max-width:720px){
+ .palette{position:static;max-height:none}
+ .top{position:static}
+ .layout{grid-template-columns:minmax(0,1fr);padding:10px}
+ .palette{grid-template-columns:minmax(0,1fr)}
+ .pgrid{grid-auto-flow:column;grid-auto-columns:minmax(170px,1fr);overflow-x:auto;padding-bottom:4px}
+ .top{gap:8px 14px}.res{min-width:96px}.meter{width:110px}.brand h1{font-size:22px}
+ .board{order:-1}
+}
+@media (prefers-reduced-motion:reduce){.heat.warn .meter,.flash{animation:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><canvas id="logo" width="24" height="24"></canvas><div><h1>Universe Idle</h1><span id="era">Dark Ages</span></div></div>
+  <div class="res matter"><label>Matter</label><b id="rMatter">0</b><small id="rMatterRate">&nbsp;</small></div>
+  <div class="res energy"><label>Energy</label><b id="rEnergy">0</b><div class="meter"><i id="mEnergy"></i></div></div>
+  <div class="res heat" id="heatBox"><label>Cosmic heat</label><b id="rHeat">0</b><div class="meter"><i id="mHeat"></i></div></div>
+  <div class="res know"><label>Knowledge</label><b id="rKnow">0</b><small id="rKnowRate">&nbsp;</small></div>
+  <div class="res dm" id="dmBox" hidden><label>Dark matter</label><b id="rDM">0</b><small id="rDMb"></small></div>
+  <div class="acts"><button id="bCondense" title="Turn all stored energy into matter">Condense<kbd>Space</kbd></button><button id="bRadiate" title="Radiate a little cosmic heat away">Radiate<kbd>R</kbd></button></div>
+  <div class="tickbar"><i id="tickFill"></i></div>
+</header>
+
+<main class="layout">
+  <aside class="palette card" id="palette" aria-label="Build palette"></aside>
+  <section class="board">
+    <div class="cwrap"><canvas id="cv" aria-label="The cosmic grid"></canvas></div>
+    <div class="info card" id="info" aria-live="polite"></div>
+  </section>
+  <aside class="side card">
+    <nav class="tabs" id="tabs">
+      <button data-tab="up" class="on">Upgrades</button><button data-tab="res">Research</button><button data-tab="crunch">Crunch</button><button data-tab="log">Log</button><button data-tab="opt">Options</button>
+    </nav>
+    <div id="panel"></div>
+  </aside>
+</main>
+
+<div class="modal" id="modal" hidden><div class="box" role="dialog" aria-modal="true"><h2 id="mTitle"></h2><div id="mBody"></div><div class="btns" id="mBtns"></div></div></div>
+
+<script>
+{
+const MAXW = 14, MAXH = 12, BASEW = 9, BASEH = 7, PX = 24, TAU = Math.PI * 2;
+const SAVE_KEY = 'universeIdle.save.v1';
+
+/* ---------- content ---------- */
+const T = {
+  red:     {name:'Red Dwarf', cat:'star', kind:'star', cost:10, E:1, H:1, life:900, hab:1, col:'#ff7a5c', size:.2, desc:'A small, patient star. Cheap, cool and long-lived.'},
+  yellow:  {name:'Yellow Star', cat:'star', kind:'star', cost:600, E:12, H:14, life:1200, hab:3, col:'#ffd36e', size:.25, req:'mainSeq', desc:'A main-sequence sun. Planets thrive beside it.'},
+  blue:    {name:'Blue Giant', cat:'star', kind:'star', cost:4e4, E:160, H:220, life:900, hab:1.5, col:'#8fb8ff', size:.29, spikes:1, req:'giants', desc:'Huge, hot and brief. Bring serious cooling.'},
+  hyper:   {name:'Hypergiant', cat:'star', kind:'star', cost:1.5e6, E:3000, H:4500, life:800, hab:1, col:'#ff9df0', size:.32, spikes:1, req:'hyper', desc:'A star on the edge of tearing itself apart.'},
+  quasar:  {name:'Quasar', cat:'star', kind:'star', cost:1.2e8, E:2.5e5, H:4.2e5, life:600, hab:.5, col:'#e9f6ff', size:.27, spikes:1, req:'quasar', desc:'A feeding galactic core blazing brighter than a trillion suns.'},
+
+  dust:    {name:'Dust Nebula', cat:'heat', kind:'sink', cost:30, cap:80, vent:3, col:'#c49a74', desc:'Soaks up heat from neighbouring stars and slowly radiates it.'},
+  emission:{name:'Emission Nebula', cat:'heat', kind:'sink', cost:2500, cap:1500, vent:40, col:'#ff6b8b', req:'emission', desc:'Glowing hydrogen clouds that shed heat as light.'},
+  darkneb: {name:'Dark Nebula', cat:'heat', kind:'sink', cost:1.5e5, cap:4e4, vent:800, col:'#7a6cff', req:'dark', desc:'Cold, dense molecular gas. Enormous heat capacity.'},
+  voidb:   {name:'Void Bubble', cat:'heat', kind:'sink', cost:1.2e7, cap:1.5e6, vent:2.5e4, col:'#2fd3ff', req:'void', desc:'A pocket of nothing that swallows warmth.'},
+  filament:{name:'Gas Filament', cat:'heat', kind:'pipe', cost:600, cap:500, rate:50, col:'#d9a6ff', req:'filament', desc:'Balances heat between neighbouring nebulae and filaments.'},
+  web:     {name:'Cosmic Web Strand', cat:'heat', kind:'pipe', cost:2.5e5, cap:5e4, rate:6000, col:'#9ef0ff', req:'web', desc:'The scaffolding of the universe, moving heat across vast distances.'},
+  pulsar:  {name:'Pulsar', cat:'heat', kind:'vent', cost:1000, rate:25, col:'#9fe8ff', req:'pulsar', desc:'Beams heat out of neighbouring nebulae, then out of open space.'},
+  magnetar:{name:'Magnetar', cat:'heat', kind:'vent', cost:6e5, rate:5000, col:'#ffa8ff', req:'magnetar', desc:'A neutron star with a monstrous magnetic field.'},
+  bh:      {name:'Black Hole', cat:'heat', kind:'bh', cost:2.5e7, col:'#ff9a4a', reqDM:1, desc:'Swallows every bit of heat sent its way and turns 10% of it into energy.'},
+
+  well:    {name:'Energy Well', cat:'energy', kind:'store', cost:40, store:150, col:'#ffd36e', desc:'Stores more energy before it spills into the void.'},
+  qvac:    {name:'Quantum Vacuum', cat:'energy', kind:'store', cost:8e4, store:2.5e4, col:'#8ff0ff', req:'quantum', desc:'Energy held in the fizz of empty space.'},
+  fvac:    {name:'False Vacuum', cat:'energy', kind:'store', cost:2e7, store:5e6, col:'#ff9df0', req:'falseVac', desc:'A metastable field holding absurd amounts of energy. Do not poke it.'},
+  forge:   {name:'Accretion Forge', cat:'energy', kind:'forge', cost:250, rate:20, col:'#ffae5c', req:'forge', desc:'Automatically condenses stored energy into matter every tick.'},
+  sforge:  {name:'Stellar Forge', cat:'energy', kind:'forge', cost:3e5, rate:3000, col:'#ff8a7a', req:'stellarForge', desc:'Industrial nucleosynthesis.'},
+  gforge:  {name:'Galactic Forge', cat:'energy', kind:'forge', cost:6e7, rate:5e5, col:'#c9b8ff', req:'galForge', desc:'Builds matter on a galactic scale.'},
+  swarm:   {name:'Dyson Swarm', cat:'energy', kind:'dyson', cost:3000, boost:.25, col:'#ffe9a8', req:'dyson', desc:'Collectors orbiting neighbouring stars: more energy, same heat.'},
+  sphere:  {name:'Dyson Sphere', cat:'energy', kind:'dyson', cost:4e6, boost:1, col:'#fff4c2', req:'sphere', desc:'A complete shell around every neighbouring star.'},
+
+  rocky:   {name:'Rocky Planet', cat:'life', kind:'planet', cost:60, K:.2, col:'#c08a62', desc:'Life emerges when a star is next door. Makes knowledge.'},
+  ocean:   {name:'Ocean World', cat:'life', kind:'planet', cost:1.5e4, K:4, col:'#3f8fe0', req:'ocean', desc:'Deep seas brimming with curious life.'},
+  gaia:    {name:'Gaia World', cat:'life', kind:'planet', cost:3e6, K:80, col:'#46c784', req:'gaia', desc:'A living planet with a planet-wide civilisation.'},
+};
+const CATS = [['star','Stars'],['heat','Heat control'],['energy','Energy'],['life','Life']];
+
+const U = [
+  {id:'fusion', name:'Fusion efficiency', desc:'Stars produce ×1.25 energy.', base:50, mul:2.1},
+  {id:'longevity', name:'Stellar longevity', desc:'New stars live +25% longer.', base:80, mul:2.3},
+  {id:'condense', name:'Condensation', desc:'×1.15 matter per energy condensed.', base:400, mul:2.6},
+  {id:'nebcap', name:'Dense nebulae', desc:'Nebulae and filaments hold ×1.35 heat.', base:60, mul:2.1},
+  {id:'nebvent', name:'Radiative cooling', desc:'Nebulae radiate ×1.35 heat.', base:100, mul:2.1},
+  {id:'cosmicmax', name:'Expanding space', desc:'Cosmic heat limit ×1.6.', base:150, mul:2.5},
+  {id:'cosmicvent', name:'Background radiation', desc:'Open space radiates ×2 heat.', base:120, mul:2.4},
+  {id:'wells', name:'Deeper wells', desc:'Energy storage ×1.5.', base:50, mul:1.9},
+  {id:'biology', name:'Abiogenesis', desc:'Planets make ×1.3 knowledge.', base:200, mul:2.2},
+  {id:'forgeup', name:'Forge throughput', desc:'Forges condense ×1.5 faster.', base:300, mul:2.2, req:'forge'},
+  {id:'pipes', name:'Filament flow', desc:'Filaments move ×1.4 heat.', base:1500, mul:2.2, req:'filament'},
+  {id:'pulsars', name:'Pulsar beams', desc:'Pulsars and magnetars vent ×1.4 heat.', base:2500, mul:2.2, req:'pulsar'},
+  {id:'dysonup', name:'Collector design', desc:'Dyson boosts +20% stronger.', base:6000, mul:2.4, req:'dyson'},
+];
+
+const R = [
+  {id:'forge', name:'Accretion Forges', cost:15, desc:'Unlock forges that condense energy automatically.'},
+  {id:'mainSeq', name:'Main sequence', cost:25, desc:'Unlock Yellow Stars.'},
+  {id:'emission', name:'Ionised gas', cost:60, req:['mainSeq'], desc:'Unlock Emission Nebulae.'},
+  {id:'expand1', name:'Inflation I', cost:80, desc:'The grid grows by one row and column.'},
+  {id:'filament', name:'Filaments', cost:120, req:['emission'], desc:'Unlock Gas Filaments, which spread heat between nebulae.'},
+  {id:'pulsar', name:'Pulsars', cost:200, req:['emission'], desc:'Unlock Pulsars, which vent heat away.'},
+  {id:'nursery', name:'Stellar nursery', cost:300, req:['mainSeq'], desc:'Dead stars are reborn automatically if you can pay for them.'},
+  {id:'ocean', name:'Oceans', cost:500, req:['mainSeq'], desc:'Unlock Ocean Worlds.'},
+  {id:'dyson', name:'Megastructures', cost:900, req:['mainSeq'], desc:'Unlock Dyson Swarms.'},
+  {id:'expand2', name:'Inflation II', cost:1500, req:['expand1'], desc:'The grid grows again.'},
+  {id:'giants', name:'Giant stars', cost:4000, req:['ocean'], desc:'Unlock Blue Giants.'},
+  {id:'timedil1', name:'Time dilation', cost:6000, req:['mainSeq'], desc:'Ticks run 25% faster.'},
+  {id:'quantum', name:'Quantum fields', cost:8000, req:['forge'], desc:'Unlock Quantum Vacuum storage.'},
+  {id:'stellarForge', name:'Nucleosynthesis', cost:1.2e4, req:['quantum'], desc:'Unlock Stellar Forges.'},
+  {id:'dark', name:'Molecular clouds', cost:1.5e4, req:['giants'], desc:'Unlock Dark Nebulae.'},
+  {id:'expand3', name:'Inflation III', cost:2.5e4, req:['expand2'], desc:'The grid grows again.'},
+  {id:'web', name:'Cosmic web', cost:6e4, req:['filament','dark'], desc:'Unlock Cosmic Web Strands.'},
+  {id:'magnetar', name:'Magnetars', cost:8e4, req:['pulsar','giants'], desc:'Unlock Magnetars.'},
+  {id:'gaia', name:'Gaia hypothesis', cost:1.5e5, req:['ocean','giants'], desc:'Unlock Gaia Worlds.'},
+  {id:'sphere', name:'Dyson spheres', cost:3e5, req:['dyson','giants'], desc:'Unlock Dyson Spheres.'},
+  {id:'hyper', name:'Stellar extremes', cost:6e5, req:['dark'], desc:'Unlock Hypergiants.'},
+  {id:'expand4', name:'Inflation IV', cost:1e6, req:['expand3'], desc:'The grid grows again.'},
+  {id:'timedil2', name:'Relativity', cost:2e6, req:['timedil1'], desc:'Ticks run 25% faster again.'},
+  {id:'void', name:'Cosmic voids', cost:5e6, req:['hyper'], desc:'Unlock Void Bubbles.'},
+  {id:'falseVac', name:'False vacuum', cost:8e6, req:['quantum','hyper'], desc:'Unlock False Vacuum storage.'},
+  {id:'galForge', name:'Galactic industry', cost:1.5e7, req:['stellarForge','hyper'], desc:'Unlock Galactic Forges.'},
+  {id:'quasar', name:'Active nuclei', cost:5e7, req:['void'], desc:'Unlock Quasars.'},
+  {id:'expand5', name:'Inflation V', cost:1e8, req:['expand4'], desc:'The grid reaches its full size.'},
+];
+const RBY = Object.fromEntries(R.map(r => [r.id, r]));
+const ERAS = [[0,'Dark Ages'],[1e3,'Cosmic Dawn'],[1e5,'Stellar Era'],[1e7,'Galactic Era'],[1e9,'Cluster Era'],[1e12,'Supercluster Era'],[1e15,'Era of Everything']];
+const CRUNCH_MIN = 1e9;
+
+/* ---------- state ---------- */
+function fresh(keep){
+  return {v:1, matter:20, energy:0, knowledge:0, heat:0, dm:keep?keep.dm:0,
+    grid:new Array(MAXW*MAXH).fill(null), up:{}, res:{}, lastTick:Date.now(),
+    stats:keep?keep.stats:{totalMatter:0, energyMade:0, starsBorn:0, starsDied:0, catastrophes:0, dispersed:0, crunches:0, condensed:0, placed:0, started:Date.now()},
+    run:{matter:0}, logs:keep?keep.logs:[]};
+}
+let S = fresh();
+try { const raw = localStorage.getItem(SAVE_KEY); if (raw) S = Object.assign(fresh(), JSON.parse(raw)); } catch(e) {}
+
+const outE = new Float64Array(MAXW*MAXH), outH = new Float64Array(MAXW*MAXH), outK = new Float64Array(MAXW*MAXH);
+const rate = {matter:0, E:0, K:0};
+let sel = null, sellMode = false, hover = -1, tab = 'up', lastTickReal = performance.now();
+
+const lv = id => S.up[id] || 0;
+const gw = () => BASEW + ['expand1','expand2','expand3','expand4','expand5'].filter(k => S.res[k]).length;
+const gh = () => BASEH + ['expand1','expand2','expand3','expand4','expand5'].filter(k => S.res[k]).length;
+function mods(){
+  const dm = 1 + .05*S.dm;
+  return {E:1.25**lv('fusion')*dm, life:1+.25*lv('longevity'), cap:1.35**lv('nebcap'), vent:1.35**lv('nebvent'),
+    cmax:1000*1.6**lv('cosmicmax'), cvent:2**lv('cosmicvent'), store:1.5**lv('wells'), cond:1.15**lv('condense'),
+    forge:1.5**lv('forgeup'), K:1.3**lv('biology')*dm, pipe:1.4**lv('pipes'), pulsar:1.4**lv('pulsars'), dyson:1+.2*lv('dysonup'),
+    interval:1000*.8**((S.res.timedil1?1:0)+(S.res.timedil2?1:0))};
+}
+const unlocked = id => { const d = T[id]; return d.reqDM ? S.stats.crunches > 0 : !d.req || !!S.res[d.req]; };
+const holds = k => k==='sink' || k==='pipe';
+function nb(i){
+  const x = i % MAXW, y = (i / MAXW) | 0, W = gw(), H = gh(), r = [];
+  if (x > 0) r.push(i-1); if (x < W-1) r.push(i+1); if (y > 0) r.push(i-MAXW); if (y < H-1) r.push(i+MAXW);
+  return r;
+}
+function energyCap(m){ let c = 100; for (const st of S.grid) if (st && T[st.t].kind==='store') c += T[st.t].store; return c*m.store; }
+const capOf = (st, m) => T[st.t].cap * m.cap;
+
+/* ---------- formatting ---------- */
+const SUF = ['','K','M','B','T','Qa','Qi','Sx','Sp','Oc','No','Dc'];
+function fmt(n){
+  if (!isFinite(n)) return '∞';
+  const a = Math.abs(n);
+  if (a < 1000) return a === 0 ? '0' : a < 10 && n % 1 ? n.toFixed(a < 1 ? 2 : 1) : String(Math.floor(n));
+  let i = 0; while (Math.abs(n) >= 1000 && i < SUF.length-1){ n /= 1000; i++; }
+  return n.toFixed(Math.abs(n) < 10 ? 2 : Math.abs(n) < 100 ? 1 : 0) + SUF[i];
+}
+const $ = id => document.getElementById(id);
+
+/* ---------- log ---------- */
+let quiet = false, quietCounts = {};
+function log(msg, cls=''){
+  if (quiet) { quietCounts[cls+msg] = (quietCounts[cls+msg]||0) + 1; return; }
+  const d = new Date();
+  S.logs.unshift({t:`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`, m:msg, c:cls});
+  S.logs.length = Math.min(S.logs.length, 80);
+  if (tab === 'log') renderPanel();
+}
+
+/* ---------- simulation ---------- */
+function gainMatter(n){ S.matter += n; S.stats.totalMatter += n; S.run.matter += n; }
+
+function tick(){
+  const m = mods(), W = gw(), H = gh(), N = MAXW*MAXH;
+  const heatIn = new Float64Array(N);
+  outE.fill(0); outH.fill(0); outK.fill(0);
+  let cosmicIn = 0, E = 0, K = 0;
+  const deaths = [], pipes = [], vents = [];
+  const cells = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++){ const i = y*MAXW+x; if (S.grid[i]) cells.push(i); }
+
+  for (const i of cells){
+    const st = S.grid[i], d = T[st.t];
+    if (d.kind === 'star'){
+      let adj = 0, boost = 1; const sinks = [];
+      for (const n of nb(i)){ const o = S.grid[n]; if (!o) continue; const k = T[o.t].kind;
+        if (k === 'star') adj++; else if (holds(k) || k === 'bh') sinks.push(n); else if (k === 'dyson') boost += T[o.t].boost*m.dyson; }
+      const e = d.E*(1+.4*adj)*m.E*boost, h = d.H*(1+.6*adj);
+      outE[i] = e; outH[i] = h; E += e;
+      if (sinks.length) for (const s of sinks) heatIn[s] += h/sinks.length; else cosmicIn += h;
+      if (--st.life <= 0) deaths.push(i);
+    } else if (d.kind === 'planet'){
+      let hab = 0; for (const n of nb(i)){ const o = S.grid[n]; if (o && T[o.t].kind === 'star') hab += T[o.t].hab; }
+      const k = d.K*hab*m.K; outK[i] = k; K += k;
+    } else if (d.kind === 'pipe') pipes.push(i);
+    else if (d.kind === 'vent') vents.push(i);
+  }
+  for (const i of cells){
+    const st = S.grid[i], k = T[st.t].kind;
+    if (holds(k)) st.heat = (st.heat||0) + heatIn[i];
+    else if (k === 'bh'){ const e = heatIn[i]*.1*m.E; outE[i] = e; outH[i] = heatIn[i]; E += e; }
+  }
+  // filaments equalise fill level with neighbours
+  for (const i of pipes){
+    const st = S.grid[i], ci = capOf(st, m); let budget = T[st.t].rate*m.pipe;
+    for (const n of nb(i)){
+      const o = S.grid[n]; if (!o || !holds(T[o.t].kind)) continue;
+      const cn = capOf(o, m), target = (st.heat + o.heat)/(ci+cn)*ci;
+      const mv = Math.max(-budget, Math.min(budget, st.heat - target));
+      st.heat -= mv; o.heat += mv; budget -= Math.abs(mv); outH[i] += Math.abs(mv);
+      if (budget <= 0) break;
+    }
+  }
+  S.heat += cosmicIn;
+  // pulsars drain neighbours first, then open space
+  for (const i of vents){
+    let budget = T[S.grid[i].t].rate*m.pulsar; const start = budget;
+    const hs = nb(i).filter(n => S.grid[n] && holds(T[S.grid[n].t].kind));
+    for (const n of hs){ const o = S.grid[n], take = Math.min(o.heat, budget/hs.length*1.0001, budget); o.heat -= take; budget -= take; }
+    const take = Math.min(S.heat, budget); S.heat -= take; budget -= take;
+    outH[i] = start - budget;
+  }
+  for (const i of cells){
+    const st = S.grid[i]; if (!st) continue; const d = T[st.t];
+    if (d.kind === 'sink') st.heat = Math.max(0, st.heat - d.vent*m.vent);
+    if (holds(d.kind) && st.heat > capOf(st, m)){
+      S.heat += st.heat; S.grid[i] = null; S.stats.dispersed++;
+      log(`${d.name} overheated and dispersed. Its heat spilled into space.`, 'bad');
+    }
+  }
+  S.heat = Math.max(0, S.heat - m.cvent);
+  if (S.heat > m.cmax){
+    let n = 0; for (let i = 0; i < N; i++) if (S.grid[i] && T[S.grid[i].t].kind === 'star'){ S.grid[i] = null; n++; }
+    S.heat = m.cmax*.3; S.stats.catastrophes++;
+    log(`Thermal catastrophe! Space overheated and ${n} star${n===1?'':'s'} went supernova.`, 'bad');
+    if (!quiet){ document.body.classList.remove('flash'); void document.body.offsetWidth; document.body.classList.add('flash'); }
+  }
+  for (const i of deaths){
+    const st = S.grid[i]; if (!st) continue; const d = T[st.t]; S.stats.starsDied++;
+    if (S.res.nursery && S.matter >= d.cost){ S.matter -= d.cost; st.life = st.max = d.life*m.life; S.stats.starsBorn++; }
+    else { S.grid[i] = null; log(`A ${d.name} burned out.`); }
+  }
+  S.energy += E; S.stats.energyMade += E;
+  let forgeRate = 0; for (const i of cells){ const st = S.grid[i]; if (st && T[st.t].kind === 'forge') forgeRate += T[st.t].rate*m.forge; }
+  const conv = Math.min(S.energy, forgeRate); S.energy -= conv; gainMatter(conv*m.cond);
+  S.energy = Math.min(S.energy, energyCap(m));
+  S.knowledge += K;
+  rate.matter = conv*m.cond; rate.E = E; rate.K = K;
+}
+
+function step(){
+  const m = mods(), now = Date.now();
+  let n = Math.floor((now - S.lastTick)/m.interval);
+  if (n <= 0) return;
+  if (n > 5){ // catch up (background tab or offline)
+    const cap = Math.floor(4*3600*1000/m.interval), ticks = Math.min(n, cap);
+    const before = {m:S.stats.totalMatter, k:S.knowledge, e:S.stats.energyMade};
+    quiet = true; quietCounts = {};
+    for (let k = 0; k < ticks; k++) tick();
+    quiet = false;
+    const lost = Object.entries(quietCounts);
+    for (const [msg, c] of lost.slice(0, 6)){ const cls = msg.startsWith('bad') ? 'bad' : ''; log((c > 1 ? `${c}× ` : '') + msg.slice(cls.length), cls); }
+    if (ticks*m.interval > 60000) showAway(ticks*m.interval, S.stats.totalMatter-before.m, S.knowledge-before.k, S.stats.energyMade-before.e, ticks < n);
+    S.lastTick = now; lastTickReal = performance.now(); refreshAll(); return;
+  }
+  for (let k = 0; k < n; k++) tick();
+  S.lastTick += n*m.interval; lastTickReal = performance.now() - (now - S.lastTick);
+  refresh();
+}
+
+/* ---------- actions ---------- */
+function place(i, id){
+  const d = T[id];
+  if (S.grid[i] || !unlocked(id) || S.matter < d.cost) return false;
+  S.matter -= d.cost;
+  const st = {t:id}; const m = mods();
+  if (d.kind === 'star'){ st.life = st.max = d.life*m.life; S.stats.starsBorn++; }
+  if (holds(d.kind)) st.heat = 0;
+  S.grid[i] = st; S.stats.placed++; return true;
+}
+function refund(st){ const d = T[st.t]; return d.kind === 'star' ? Math.floor(d.cost*.5*st.life/st.max) : d.cost; }
+function sell(i){
+  const st = S.grid[i]; if (!st) return;
+  S.matter += refund(st); if (st.heat) S.heat += st.heat; S.grid[i] = null;
+}
+function condense(){ if (S.energy <= 0) return; const m = mods(); gainMatter(S.energy*m.cond); S.energy = 0; S.stats.condensed++; refresh(); }
+function radiate(){ const m = mods(); S.heat = Math.max(0, S.heat - Math.max(5, m.cmax*.01)); refresh(); }
+function buyUp(id){ const u = U.find(u => u.id === id), c = upCost(u); if (S.matter < c) return; S.matter -= c; S.up[id] = lv(id)+1; renderPanel(); refreshAll(); }
+function buyRes(id){ const r = RBY[id]; if (S.res[id] || S.knowledge < r.cost) return; S.knowledge -= r.cost; S.res[id] = 1; log(`Research complete: ${r.name}.`, 'good'); renderPanel(); renderPalette(); refreshAll(); }
+const upCost = u => Math.ceil(u.base*u.mul**lv(u.id));
+const dmGain = () => S.run.matter < CRUNCH_MIN ? 0 : Math.floor(10*Math.sqrt(S.run.matter/CRUNCH_MIN));
+function crunch(){
+  const g = dmGain(); if (!g) return;
+  ask('Big Crunch?', `<p>Everything collapses: matter, knowledge, research, upgrades and every tile. You gain <b class="d">${fmt(g)} dark matter</b>, worth +${fmt(g*5)}% energy and knowledge forever.</p>`, 'Crunch it', () => {
+    const keep = {dm:S.dm+g, stats:S.stats, logs:S.logs}; S.stats.crunches++;
+    S = fresh(keep); log(`The universe collapsed and was reborn. +${fmt(g)} dark matter.`, 'good');
+    sel = null; save(); renderPalette(); renderPanel(); refreshAll();
+  });
+}
+
+/* ---------- save ---------- */
+function save(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch(e) {} }
+setInterval(save, 10000);
+addEventListener('beforeunload', save);
+addEventListener('visibilitychange', () => { if (document.hidden) save(); else step(); });
+
+/* ---------- drawing ---------- */
+function rgba(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`; }
+function mix(a, b, f){ const x = parseInt(a.slice(1),16), y = parseInt(b.slice(1),16);
+  const c = s => Math.round(((x>>s)&255)*(1-f) + ((y>>s)&255)*f); return `rgb(${c(16)},${c(8)},${c(0)})`; }
+function rnd(seed){ let s = seed*9301 + 49297; return () => (s = (s*9301 + 49297) % 233280) / 233280; }
+
+function drawTile(c, id, x, y, s, t, st, i, energyFrac){
+  const d = T[id], cx = x + s/2, cy = y + s/2, sd = (i||0)*1.731;
+  c.save();
+  switch (d.kind){
+    case 'star': {
+      const r = s*d.size*(1 + .07*Math.sin(t*2.2 + sd));
+      const g = c.createRadialGradient(cx, cy, 0, cx, cy, r*2);
+      g.addColorStop(0,'#fff'); g.addColorStop(.2,'#fff'); g.addColorStop(.38,d.col); g.addColorStop(.7,rgba(d.col,.25)); g.addColorStop(1,rgba(d.col,0));
+      c.fillStyle = g; c.beginPath(); c.arc(cx, cy, r*2, 0, TAU); c.fill();
+      if (d.spikes){ c.fillStyle = rgba('#ffffff', .6); const L = Math.round(r*2.3); c.fillRect(Math.round(cx-L), Math.round(cy)-.5, L*2, 1); c.fillRect(Math.round(cx)-.5, Math.round(cy-L), 1, L*2); }
+      if (id === 'quasar'){ c.translate(cx, cy); c.rotate(-.6); const jg = c.createLinearGradient(0, -s*.7, 0, s*.7);
+        jg.addColorStop(0,'rgba(140,200,255,0)'); jg.addColorStop(.5,'rgba(200,230,255,.9)'); jg.addColorStop(1,'rgba(140,200,255,0)');
+        c.fillStyle = jg; c.fillRect(-1, -s*.7, 2, s*1.4); c.strokeStyle = 'rgba(255,190,120,.8)'; c.beginPath(); c.ellipse(0,0,s*.34,s*.1,t,0,TAU); c.stroke(); }
+      break; }
+    case 'sink': {
+      const f = st ? Math.min(1, st.heat/capOf(st, mods())) : 0, col = mix(d.col, '#ff3030', f*.85), R = rnd(Math.floor(sd*1000)+7);
+      for (let k = 0; k < 6; k++){
+        const ox = (R()-.5)*s*.5 + Math.sin(t*.5 + k + sd)*s*.04, oy = (R()-.5)*s*.5 + Math.cos(t*.4 + k)*s*.04, rr = s*(.18 + R()*.16);
+        const g = c.createRadialGradient(cx+ox, cy+oy, 0, cx+ox, cy+oy, rr);
+        g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); c.globalAlpha = id === 'darkneb' ? .75 : .55; c.fillStyle = g; c.beginPath(); c.arc(cx+ox, cy+oy, rr, 0, TAU); c.fill();
+      }
+      if (id === 'darkneb'){ c.globalAlpha = .8; c.fillStyle = '#0a0618'; c.beginPath(); c.arc(cx+s*.06, cy-s*.03, s*.13, 0, TAU); c.fill(); }
+      if (id === 'voidb'){ c.globalAlpha = 1; c.strokeStyle = rgba(d.col, .8); c.beginPath(); c.arc(cx, cy, s*.3, 0, TAU); c.stroke(); c.fillStyle = '#05030f'; c.beginPath(); c.arc(cx, cy, s*.22, 0, TAU); c.fill(); }
+      c.globalAlpha = 1; R(); for (let k = 0; k < 3; k++){ c.fillStyle = '#fff'; c.fillRect(Math.round(x + 3 + R()*(s-6)), Math.round(y + 3 + R()*(s-8)), 1, 1); }
+      break; }
+    case 'pipe': {
+      const f = st ? Math.min(1, st.heat/capOf(st, mods())) : 0;
+      c.strokeStyle = mix(d.col, '#ff4040', f*.85); c.lineWidth = id === 'web' ? 1.5 : 1;
+      for (let k = 0; k < 3; k++){ c.globalAlpha = .9 - k*.25; c.beginPath();
+        for (let px = 0; px <= s; px += 2){ const py = cy + Math.sin(px/s*TAU + t*1.5 + k*2 + sd)*s*(.12 + k*.05); px ? c.lineTo(x+px, py) : c.moveTo(x, py); } c.stroke(); }
+      c.globalAlpha = 1; c.fillStyle = '#fff'; c.fillRect(Math.round(cx)-1, Math.round(cy)-1, 2, 2);
+      break; }
+    case 'vent': {
+      c.translate(cx, cy); c.rotate(t*(id === 'magnetar' ? 2 : 4) + sd);
+      const g = c.createLinearGradient(0, -s*.5, 0, s*.5); g.addColorStop(0, rgba(d.col, 0)); g.addColorStop(.5, rgba(d.col, .9)); g.addColorStop(1, rgba(d.col, 0));
+      c.fillStyle = g; c.fillRect(-1, -s*.48, 2, s*.96); if (id === 'magnetar'){ c.rotate(TAU/4); c.fillRect(-1, -s*.4, 2, s*.8); }
+      c.rotate(-(t*(id === 'magnetar' ? 2 : 4) + sd)); c.fillStyle = '#fff'; c.beginPath(); c.arc(0, 0, s*.09, 0, TAU); c.fill();
+      c.strokeStyle = rgba(d.col, .6); c.beginPath(); c.arc(0, 0, s*.17, 0, TAU); c.stroke();
+      break; }
+    case 'bh': {
+      c.translate(cx, cy); const g = c.createRadialGradient(0, 0, s*.15, 0, 0, s*.45);
+      g.addColorStop(0, 'rgba(255,170,80,.9)'); g.addColorStop(.4, 'rgba(255,110,60,.35)'); g.addColorStop(1, 'rgba(255,80,40,0)');
+      c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, s*.47, s*.2, -.3, 0, TAU); c.fill();
+      c.strokeStyle = '#ffd08a'; c.lineWidth = 1; c.beginPath(); c.arc(0, 0, s*.17, 0, TAU); c.stroke();
+      c.fillStyle = '#000'; c.beginPath(); c.arc(0, 0, s*.15, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(255,200,120,.7)'; c.beginPath(); c.ellipse(0, 0, s*.4, s*.12, -.3, Math.PI*.05 + t, Math.PI*.6 + t); c.stroke();
+      break; }
+    case 'store': {
+      const f = energyFrac ?? .6, r = s*.32;
+      c.translate(cx, cy); c.strokeStyle = d.col; c.lineWidth = 1;
+      const hex = () => { c.beginPath(); for (let k = 0; k < 6; k++){ const a = k*TAU/6 + TAU/12; c.lineTo(Math.cos(a)*r, Math.sin(a)*r); } c.closePath(); };
+      hex(); c.save(); c.clip(); c.fillStyle = rgba(d.col, .75); c.fillRect(-r, r - 2*r*f, 2*r, 2*r*f); c.restore(); hex(); c.stroke();
+      c.fillStyle = rgba('#ffffff', .5 + .4*Math.sin(t*3 + sd)); c.fillRect(-1, -1, 2, 2);
+      break; }
+    case 'forge': {
+      c.translate(cx, cy); c.rotate(-.35);
+      for (let k = 0; k < 10; k++){ const a = t*1.6 + k*TAU/10; c.fillStyle = rgba(d.col, .4 + .6*(k%2));
+        c.fillRect(Math.round(Math.cos(a)*s*.36)-1, Math.round(Math.sin(a)*s*.14)-1, 2, 2); }
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, s*.18); g.addColorStop(0, '#fff'); g.addColorStop(.5, d.col); g.addColorStop(1, rgba(d.col, 0));
+      c.fillStyle = g; c.beginPath(); c.arc(0, 0, s*.18, 0, TAU); c.fill();
+      break; }
+    case 'dyson': {
+      c.translate(cx, cy); const n = id === 'sphere' ? 16 : 9;
+      c.strokeStyle = rgba(d.col, .25); c.beginPath(); c.arc(0, 0, s*.33, 0, TAU); c.stroke();
+      for (let k = 0; k < n; k++){ const a = t*(.6 + (k%3)*.2) + k*TAU/n, tilt = (k%3 - 1)*.5;
+        c.fillStyle = d.col; c.fillRect(Math.round(Math.cos(a)*s*.33)-1, Math.round(Math.sin(a)*s*.33*Math.cos(tilt))-1, 2, 2); }
+      c.fillStyle = rgba(d.col, .5); c.fillRect(-1, -1, 2, 2);
+      break; }
+    case 'planet': {
+      const r = s*(id === 'gaia' ? .3 : .27);
+      c.translate(cx, cy); c.beginPath(); c.arc(0, 0, r, 0, TAU); c.save(); c.clip();
+      c.fillStyle = d.col; c.fillRect(-r, -r, 2*r, 2*r);
+      const R = rnd(Math.floor(sd*100)+3), sh = (t*2 + sd*5) % (r*4);
+      if (id === 'rocky'){ c.fillStyle = '#8a5a3c'; for (let k = 0; k < 5; k++){ const px = ((R()*r*4 + sh) % (r*4)) - 2*r; c.fillRect(Math.round(px), Math.round((R()-.5)*r*1.6), 2, 2); } }
+      if (id === 'ocean'){ c.fillStyle = '#6fd18a'; for (let k = 0; k < 3; k++){ const px = ((R()*r*4 + sh) % (r*4)) - 2*r; c.fillRect(Math.round(px), Math.round((R()-.5)*r*1.4), 3, 2); }
+        c.fillStyle = '#e8f4ff'; c.fillRect(-r, -r, 2*r, 2); }
+      if (id === 'gaia'){ c.fillStyle = '#2a7fd6'; for (let k = 0; k < 4; k++){ const px = ((R()*r*4 + sh) % (r*4)) - 2*r; c.fillRect(Math.round(px), Math.round((R()-.5)*r*1.6), 4, 3); }
+        c.fillStyle = 'rgba(255,255,255,.85)'; for (let k = 0; k < 3; k++){ const px = ((R()*r*4 + sh*1.5) % (r*4)) - 2*r; c.fillRect(Math.round(px), Math.round((R()-.5)*r*1.6), 4, 1); }
+        c.fillStyle = '#ffe9a0'; if (Math.sin(t*3 + sd) > 0) c.fillRect(Math.round(r*.3), Math.round(r*.4), 1, 1); }
+      c.fillStyle = 'rgba(5,3,20,.55)'; c.beginPath(); c.arc(r*.55, r*.35, r*1.05, 0, TAU); c.fill();
+      c.restore(); if (id !== 'rocky'){ c.strokeStyle = rgba(id === 'gaia' ? '#9ff0ff' : '#9fd0ff', .5); c.beginPath(); c.arc(0, 0, r + 1, 0, TAU); c.stroke(); }
+      break; }
+  }
+  c.restore();
+}
+
+const cv = $('cv'), cx = cv.getContext('2d');
+const stars = Array.from({length:160}, () => [Math.random(), Math.random(), Math.random()*TAU, Math.random() < .15 ? 2 : 1]);
+function draw(){
+  const W = gw(), H = gh(), w = W*PX, h = H*PX, t = performance.now()/1000, m = mods();
+  if (cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; cv.style.maxWidth = W*PX*4 + 'px'; cv.style.aspectRatio = W + '/' + H; }
+  cx.fillStyle = '#07051a'; cx.fillRect(0, 0, w, h);
+  for (const [sx, sy, ph, sz] of stars){ cx.fillStyle = `rgba(255,255,255,${.25 + .35*Math.sin(t*1.3 + ph)**2})`; cx.fillRect(Math.floor(sx*w), Math.floor(sy*h), sz === 2 ? 1 : 1, 1); }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++){ cx.fillStyle = (x + y) % 2 ? 'rgba(120,100,220,.07)' : 'rgba(120,100,220,.1)'; cx.fillRect(x*PX+1, y*PX+1, PX-2, PX-2); }
+  // resonance links
+  cx.fillStyle = 'rgba(255,240,200,.35)';
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++){ const i = y*MAXW+x, st = S.grid[i]; if (!st || T[st.t].kind !== 'star') continue;
+    if (x < W-1 && S.grid[i+1] && T[S.grid[i+1].t].kind === 'star') cx.fillRect(x*PX+PX/2, y*PX+PX/2, PX, 1);
+    if (y < H-1 && S.grid[i+MAXW] && T[S.grid[i+MAXW].t].kind === 'star') cx.fillRect(x*PX+PX/2, y*PX+PX/2, 1, PX); }
+  const ef = Math.min(1, S.energy/energyCap(m));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++){ const i = y*MAXW+x, st = S.grid[i]; if (st) drawTile(cx, st.t, x*PX, y*PX, PX, t, st, i, ef); }
+  // bars
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++){
+    const i = y*MAXW+x, st = S.grid[i]; if (!st) continue; const k = T[st.t].kind; let f = -1, col;
+    if (k === 'star'){ f = st.life/st.max; col = f > .3 ? '#7ee08a' : f > .12 ? '#ffd36e' : '#ff5a5a'; }
+    else if (holds(k)){ f = st.heat/capOf(st, m); col = f < .5 ? '#7fd6ff' : f < .8 ? '#ffb36e' : '#ff4a4a'; }
+    if (f >= 0){ cx.fillStyle = 'rgba(0,0,0,.6)'; cx.fillRect(x*PX+3, y*PX+PX-4, PX-6, 2); cx.fillStyle = col; cx.fillRect(x*PX+3, y*PX+PX-4, Math.max(1, Math.round((PX-6)*Math.min(1, f))), 2); }
+  }
+  if (hover >= 0){
+    const hx = hover % MAXW, hy = (hover/MAXW) | 0;
+    if (sel && !sellMode && !S.grid[hover]){ cx.globalAlpha = .45; drawTile(cx, sel, hx*PX, hy*PX, PX, t, null, hover, ef); cx.globalAlpha = 1; }
+    cx.strokeStyle = sellMode ? '#ff5a5a' : sel && (S.grid[hover] || S.matter < T[sel].cost) ? '#ff8a8a' : '#ffd36e';
+    cx.lineWidth = 1; cx.strokeRect(hx*PX+.5, hy*PX+.5, PX-1, PX-1);
+  }
+  const fill = Math.min(1, (performance.now() - lastTickReal)/m.interval);
+  $('tickFill').style.width = (fill*100) + '%';
+  requestAnimationFrame(draw);
+}
+
+/* ---------- grid input ---------- */
+let painting = 0, lastPainted = -1;
+function cellAt(e){
+  const r = cv.getBoundingClientRect(), x = Math.floor((e.clientX - r.left)/r.width*gw()), y = Math.floor((e.clientY - r.top)/r.height*gh());
+  return x >= 0 && y >= 0 && x < gw() && y < gh() ? y*MAXW + x : -1;
+}
+function act(i){
+  if (i < 0 || i === lastPainted) return; lastPainted = i;
+  if (painting === 2) sell(i); else if (sel) place(i, sel);
+  refresh(); updateInfo();
+}
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault(); cv.setPointerCapture(e.pointerId); hover = cellAt(e); lastPainted = -1;
+  painting = e.button === 2 || sellMode ? 2 : 1; act(hover);
+});
+cv.addEventListener('pointermove', e => { const i = cellAt(e); if (i !== hover){ hover = i; updateInfo(); } if (painting) act(i); });
+addEventListener('pointerup', () => { painting = 0; });
+cv.addEventListener('pointerleave', () => { if (!painting){ hover = -1; updateInfo(); } });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+/* ---------- palette ---------- */
+function iconFor(id){
+  const c = document.createElement('canvas'); c.width = c.height = PX; const g = c.getContext('2d');
+  const d = T[id], st = d.kind === 'star' ? {life:1, max:1} : holds(d.kind) ? {t:id, heat:0} : null;
+  drawTile(g, id, 0, 0, PX, 0, st, 3, .6); return c;
+}
+function renderPalette(){
+  const p = $('palette'); p.innerHTML = '';
+  const tools = document.createElement('div'); tools.className = 'tools';
+  tools.innerHTML = `<button id="bSell" class="${sellMode?'on':''}" title="Remove tiles (or right-click)">Remove</button><button id="bDesel">Deselect <kbd>Esc</kbd></button>`;
+  p.appendChild(tools);
+  for (const [cat, label] of CATS){
+    const sec = document.createElement('section'); sec.innerHTML = `<h3>${label}</h3>`; const grid = document.createElement('div'); grid.className = 'pgrid';
+    let hiddenN = 0;
+    for (const id of Object.keys(T).filter(k => T[k].cat === cat)){
+      const d = T[id], ok = unlocked(id);
+      const near = !ok && !d.reqDM && (RBY[d.req].req||[]).every(q => S.res[q]);
+      if (!ok && !near){ hiddenN++; continue; }
+      const b = document.createElement('button');
+      b.className = 'item' + (ok ? '' : ' locked') + (sel === id ? ' sel' : ''); b.dataset.t = id;
+      b.appendChild(iconFor(id));
+      const tx = document.createElement('span');
+      tx.innerHTML = `<span class="nm">${ok ? d.name : 'Undiscovered'}</span><span class="co">${ok ? fmt(d.cost) + ' matter' : d.reqDM ? 'Needs a Big Crunch' : 'Research ' + RBY[d.req].name}</span>`;
+      b.appendChild(tx); if (!ok) b.disabled = true; grid.appendChild(b);
+    }
+    sec.appendChild(grid);
+    if (hiddenN) sec.insertAdjacentHTML('beforeend', `<p class="more">${hiddenN} more to discover</p>`);
+    p.appendChild(sec);
+  }
+}
+$('palette').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'bSell'){ sellMode = !sellMode; if (sellMode) sel = null; }
+  else if (b.id === 'bDesel'){ sel = null; sellMode = false; }
+  else if (b.dataset.t){ sel = sel === b.dataset.t ? null : b.dataset.t; sellMode = false; }
+  renderPalette(); updateInfo();
+});
+
+/* ---------- info panel ---------- */
+function defLines(id, m){
+  const d = T[id];
+  switch (d.kind){
+    case 'star': return [`<span class="e">+${fmt(d.E*m.E)} energy</span>`, `<span class="h">+${fmt(d.H)} heat</span>`, `life ${fmt(d.life*m.life)} ticks`, `habitability ${d.hab}`];
+    case 'sink': return [`holds <span class="h">${fmt(d.cap*m.cap)} heat</span>`, `radiates <span class="h">${fmt(d.vent*m.vent)}</span>/tick`];
+    case 'pipe': return [`holds <span class="h">${fmt(d.cap*m.cap)} heat</span>`, `moves <span class="h">${fmt(d.rate*m.pipe)}</span>/tick`];
+    case 'vent': return [`vents <span class="h">${fmt(d.rate*m.pulsar)} heat</span>/tick`];
+    case 'bh': return ['absorbs all heat sent to it', '<span class="e">10%</span> becomes energy'];
+    case 'store': return [`+<span class="e">${fmt(d.store*m.store)}</span> energy storage`];
+    case 'forge': return [`condenses <span class="e">${fmt(d.rate*m.forge)} energy</span>/tick`];
+    case 'dyson': return [`+${Math.round(d.boost*m.dyson*100)}% energy to neighbouring stars`];
+    case 'planet': return [`<span class="k">${fmt(d.K*m.K)} knowledge</span>/tick per habitability of neighbouring stars`];
+  }
+  return [];
+}
+function hint(){
+  const has = k => S.grid.some(s => s && T[s.t].kind === k), m = mods();
+  if (!has('star') && S.stats.placed === 0) return 'Pick <b>Red Dwarf</b> on the left, then click an empty square to ignite your first star. Click and drag to paint several.';
+  if (S.stats.condensed === 0 && S.energy >= 5) return 'Stars fill your <b class="e">energy</b> store. Press <b>Condense</b> (or Space) to turn it into <b class="m">matter</b>, the stuff you build with.';
+  if (!has('planet') && S.matter >= 60 && S.knowledge < 1) return 'Put a <b>Rocky Planet</b> right beside a star. Life appears and produces <b class="k">knowledge</b> for research.';
+  if (!has('sink') && S.heat > m.cmax*.15) return 'Space is warming up. If <b class="h">cosmic heat</b> fills up, every star goes supernova. Put a <b>Dust Nebula</b> beside your stars to soak up their heat.';
+  if (!S.res.forge && S.knowledge >= 15) return 'You can afford <b>Accretion Forges</b> in the Research tab. They condense energy for you.';
+  if (!S.res.mainSeq && S.knowledge >= 25) return 'Research <b>Main sequence</b> to discover Yellow Stars.';
+  if (S.energy >= energyCap(m)*.99 && !has('forge')) return 'Your energy store is full and the overflow is lost. Condense, build an <b>Energy Well</b>, or research forges.';
+  return 'Neighbouring stars resonate: each adjacent star adds +40% energy but +60% heat. Heat splits evenly between neighbouring nebulae; with none, it goes into open space. Right-click or use Remove to take a tile back.';
+}
+function updateInfo(){
+  const m = mods(), el = $('info'), st = hover >= 0 ? S.grid[hover] : null;
+  if (st){
+    const d = T[st.t], i = hover; let lines = [];
+    if (d.kind === 'star'){ const adj = nb(i).filter(n => S.grid[n] && T[S.grid[n].t].kind === 'star').length, sinks = nb(i).filter(n => S.grid[n] && (holds(T[S.grid[n].t].kind) || T[S.grid[n].t].kind === 'bh')).length;
+      lines = [`<span class="e">+${fmt(outE[i])} energy</span>/tick`, `<span class="h">+${fmt(outH[i])} heat</span>/tick`, `life ${fmt(st.life)} / ${fmt(st.max)}`, `resonance ×${adj}`, sinks ? `heat → ${sinks} neighbour${sinks>1?'s':''}` : '<span class="bad">heat → open space</span>']; }
+    else if (holds(d.kind)) lines = [`<span class="h">${fmt(st.heat)} / ${fmt(capOf(st, m))} heat</span>`, d.kind === 'sink' ? `radiates ${fmt(d.vent*m.vent)}/tick` : `moved ${fmt(outH[i])} last tick`];
+    else if (d.kind === 'vent') lines = [`vented <span class="h">${fmt(outH[i])}</span> heat last tick`, `max ${fmt(d.rate*m.pulsar)}/tick`];
+    else if (d.kind === 'bh') lines = [`swallowed <span class="h">${fmt(outH[i])} heat</span>`, `<span class="e">+${fmt(outE[i])} energy</span>/tick`];
+    else if (d.kind === 'planet'){ const hab = nb(i).reduce((a, n) => a + (S.grid[n] && T[S.grid[n].t].kind === 'star' ? T[S.grid[n].t].hab : 0), 0);
+      lines = [`<span class="k">+${fmt(outK[i])} knowledge</span>/tick`, `habitability ${hab}`, hab ? '' : '<span class="bad">no star next door: lifeless</span>']; }
+    else lines = defLines(st.t, m);
+    el.innerHTML = `<h3>${d.name}</h3><div class="stats">${lines.filter(Boolean).map(l => `<span>${l}</span>`).join('')}</div><p>${d.desc}</p><p>Remove for <span class="m">${fmt(refund(st))} matter</span> (right-click).</p>`;
+  } else if (sel){
+    const d = T[sel];
+    el.innerHTML = `<h3>${d.name} <span class="m" style="font-size:16px">${fmt(d.cost)} matter</span></h3><div class="stats">${defLines(sel, m).map(l => `<span>${l}</span>`).join('')}</div><p>${d.desc}</p><p>Click or drag on empty squares to build.</p>`;
+  } else el.innerHTML = `<h3>Mission control</h3><p class="hint">${hint()}</p>`;
+}
+
+/* ---------- side panel ---------- */
+function renderPanel(){
+  const p = $('panel'), m = mods();
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  if (tab === 'up'){
+    p.innerHTML = U.filter(u => !u.req || S.res[u.req]).map(u => `<div class="row"><div><b>${u.name}</b><span class="lv">Lv ${lv(u.id)}</span><p>${u.desc}</p></div><button class="m" data-buy="${u.id}">${fmt(upCost(u))}</button></div>`).join('');
+  } else if (tab === 'res'){
+    const avail = R.filter(r => !S.res[r.id] && (r.req||[]).every(q => S.res[q])), done = R.filter(r => S.res[r.id]).length, hidden = R.length - done - avail.length;
+    p.innerHTML = avail.map(r => `<div class="row"><div><b>${r.name}</b><p>${r.desc}</p></div><button class="k" data-res="${r.id}">${fmt(r.cost)} K</button></div>`).join('')
+      + `<p class="done">${done} of ${R.length} researched${hidden ? ` · ${hidden} still hidden` : ''}. Knowledge comes from planets next to stars.</p>`;
+  } else if (tab === 'crunch'){
+    p.innerHTML = `<div class="crunch"><h3 style="margin:0">Big Crunch</h3>
+      <p>Collapse this universe into a singularity and start over. You keep <b class="d">dark matter</b>: each point adds +5% energy and knowledge, forever. Your first crunch also reveals Black Holes.</p>
+      <div class="statl"><span>Matter made this universe</span><span id="cRun" class="m"></span><span>Needed</span><span class="m">${fmt(CRUNCH_MIN)}</span><span>Dark matter owned</span><span class="d">${fmt(S.dm)} (+${fmt(S.dm*5)}%)</span></div>
+      <div>Crunch now for <div class="big" id="cGain">0</div></div><button id="bCrunch">Crunch the universe</button></div>`;
+  } else if (tab === 'log'){
+    p.innerHTML = S.logs.length ? `<ul class="log">${S.logs.map(l => `<li class="${l.c}"><time>${l.t}</time>${l.m}</li>`).join('')}</ul>` : '<p class="done">Nothing has happened yet. The universe is young.</p>';
+  } else if (tab === 'opt'){
+    const s = S.stats, days = Math.floor((Date.now() - s.started)/864e5);
+    p.innerHTML = `<div class="opt"><h3 style="margin:0">Statistics</h3><div class="statl">
+      <span>Matter made, all time</span><span class="m">${fmt(s.totalMatter)}</span><span>Energy made</span><span class="e">${fmt(s.energyMade)}</span>
+      <span>Stars born / burned out</span><span>${fmt(s.starsBorn)} / ${fmt(s.starsDied)}</span><span>Nebulae dispersed</span><span>${fmt(s.dispersed)}</span>
+      <span>Thermal catastrophes</span><span class="h">${fmt(s.catastrophes)}</span><span>Big Crunches</span><span class="d">${fmt(s.crunches)}</span><span>Universe age</span><span>${days} day${days===1?'':'s'}</span></div>
+      <h3 style="margin:8px 0 0">Save</h3><p class="done" style="padding:0">The game saves itself every 10 seconds in this browser and keeps running for up to 4 hours while you are away.</p>
+      <textarea id="saveBox" aria-label="Save text" placeholder="Paste a save here to load it"></textarea>
+      <div class="btns"><button id="bExport">Copy save</button><button id="bImport">Load pasted save</button><button id="bReset" style="border-color:var(--bad)">Wipe everything</button></div></div>`;
+  }
+  refresh();
+}
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b){ tab = b.dataset.tab; renderPanel(); } });
+$('panel').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.buy) buyUp(b.dataset.buy);
+  else if (b.dataset.res) buyRes(b.dataset.res);
+  else if (b.id === 'bCrunch') crunch();
+  else if (b.id === 'bExport'){ const txt = btoa(unescape(encodeURIComponent(JSON.stringify(S)))); $('saveBox').value = txt; $('saveBox').select();
+    try { navigator.clipboard.writeText(txt).then(() => b.textContent = 'Copied', () => b.textContent = 'Selected: copy it'); } catch(err) { b.textContent = 'Selected: copy it'; } }
+  else if (b.id === 'bImport'){ try { const o = JSON.parse(decodeURIComponent(escape(atob($('saveBox').value.trim())))); if (!o.grid) throw 0; S = Object.assign(fresh(), o); sel = null; save(); renderPalette(); renderPanel(); refreshAll(); log('Save loaded.', 'good'); } catch(err) { b.textContent = 'That save did not load'; } }
+  else if (b.id === 'bReset') ask('Wipe everything?', '<p>This deletes your universe, dark matter and statistics. There is no undo.</p>', 'Wipe it', () => { S = fresh(); sel = null; save(); renderPalette(); renderPanel(); refreshAll(); });
+});
+
+/* ---------- modal ---------- */
+function ask(title, body, okText, onOk){
+  $('mTitle').textContent = title; $('mBody').innerHTML = body;
+  $('mBtns').innerHTML = onOk ? `<button id="mNo">Cancel</button><button id="mOk">${okText}</button>` : `<button id="mOk">${okText}</button>`;
+  $('modal').hidden = false; $('mOk').focus();
+  $('mOk').onclick = () => { $('modal').hidden = true; onOk && onOk(); };
+  if (onOk) $('mNo').onclick = () => { $('modal').hidden = true; };
+}
+function showAway(ms, matter, know, energy, capped){
+  const h = Math.floor(ms/36e5), mi = Math.floor(ms%36e5/6e4);
+  ask('While you were away', `<p>${h ? h + ' h ' : ''}${mi} min passed${capped ? ' (simulation is capped at 4 hours)' : ''}.</p><div class="statl"><span>Energy made</span><span class="e">+${fmt(energy)}</span><span>Matter made</span><span class="m">+${fmt(matter)}</span><span>Knowledge</span><span class="k">+${fmt(know)}</span></div><p class="done" style="padding:8px 0 0">Check the Log for anything that went wrong.</p>`, 'Back to work', null);
+}
+
+/* ---------- refresh ---------- */
+function refresh(){
+  const m = mods(), cap = energyCap(m), sec = 1000/m.interval;
+  $('rMatter').textContent = fmt(S.matter);
+  $('rMatterRate').textContent = rate.matter ? `+${fmt(rate.matter*sec)}/s` : ' ';
+  $('rEnergy').textContent = `${fmt(S.energy)} / ${fmt(cap)}`;
+  $('mEnergy').style.width = Math.min(100, S.energy/cap*100) + '%';
+  $('rHeat').textContent = `${fmt(S.heat)} / ${fmt(m.cmax)}`;
+  $('mHeat').style.width = Math.min(100, S.heat/m.cmax*100) + '%';
+  $('heatBox').classList.toggle('warn', S.heat > m.cmax*.75);
+  $('rKnow').textContent = fmt(S.knowledge);
+  $('rKnowRate').textContent = rate.K ? `+${fmt(rate.K*sec)}/s` : ' ';
+  $('dmBox').hidden = !S.dm; $('rDM').textContent = fmt(S.dm); $('rDMb').textContent = `+${fmt(S.dm*5)}% output`;
+  $('era').textContent = ERAS.filter(e => S.stats.totalMatter >= e[0]).pop()[1];
+  $('bCondense').disabled = S.energy <= 0;
+  document.querySelectorAll('[data-buy]').forEach(b => { const u = U.find(u => u.id === b.dataset.buy); b.disabled = S.matter < upCost(u); });
+  document.querySelectorAll('[data-res]').forEach(b => { b.disabled = S.knowledge < RBY[b.dataset.res].cost; });
+  document.querySelectorAll('.item[data-t]').forEach(b => b.classList.toggle('poor', unlocked(b.dataset.t) && S.matter < T[b.dataset.t].cost));
+  if ($('cRun')){ $('cRun').textContent = fmt(S.run.matter); $('cGain').textContent = fmt(dmGain()) + ' dark matter'; $('bCrunch').disabled = !dmGain(); }
+}
+function refreshAll(){ refresh(); updateInfo(); }
+
+/* ---------- keys & buttons ---------- */
+$('bCondense').onclick = condense; $('bRadiate').onclick = radiate;
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('textarea,input')) return;
+  if (e.code === 'Space'){ e.preventDefault(); condense(); }
+  else if (e.key === 'r' || e.key === 'R') radiate();
+  else if (e.key === 'Escape'){ if (!$('modal').hidden) $('modal').hidden = true; else { sel = null; sellMode = false; renderPalette(); updateInfo(); } }
+});
+
+/* ---------- boot ---------- */
+(() => { const g = $('logo').getContext('2d'); drawTile(g, 'yellow', 0, 0, 24, 1, null, 0); })();
+renderPalette(); renderPanel(); refreshAll();
+setInterval(step, 100); setInterval(updateInfo, 500);
+step(); requestAnimationFrame(draw);
+}
+</script>
+</body>
+</html>
